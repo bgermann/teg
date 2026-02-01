@@ -28,7 +28,6 @@
 #include <algorithm> // std::for_each
 #include <vector>
 
-#include <goocanvas.h>
 #include <glib/gi18n.h>
 #include <assert.h>
 
@@ -44,6 +43,7 @@
 #include "themes.h"
 #include "fonts.h"
 #include "locate_country.h"
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
@@ -188,11 +188,9 @@ static void cards_cb_button_locate(GtkWidget *widget, int index)
 static GtkWidget *cards_create(PTARJETA pT, int tarjs_index)
 {
 	GtkWidget	*vbox;
-	GtkWidget	*canvas;
 	GtkWidget	*button_armies;
 	GtkWidget	*button_select;
 	GtkWidget	*button_locate;
-	GooCanvasItem *image;
 	TCards cards;
 
 	if(theme_giveme_cards(&cards) != TEG_STATUS_SUCCESS) {
@@ -214,65 +212,55 @@ static GtkWidget *cards_create(PTARJETA pT, int tarjs_index)
 	}
 
 	/* create picture of card (canvas with labels) */
-	canvas = goo_canvas_new();
+	int width = gdk_pixbuf_get_width(tarjs[i].tar);
+	int height = gdk_pixbuf_get_height(tarjs[i].tar);
+
+	auto *canvas = new TegCanvas();
 	if(!canvas) {
 		textmsg(M_ERR, _("Error creating canvas\n"));
 		return NULL;
 	}
 
-	gtk_widget_set_size_request(canvas,
-	                            gdk_pixbuf_get_width(tarjs[i].tar),
-	                            gdk_pixbuf_get_height(tarjs[i].tar));
-	goo_canvas_set_bounds(GOO_CANVAS(canvas), 0, 0,
-	                      gdk_pixbuf_get_width(tarjs[i].tar),
-	                      gdk_pixbuf_get_height(tarjs[i].tar));
-	image = goo_canvas_image_new(
-	            goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	            tarjs[i].tar,
-	            0.0,
-	            0.0,
-	            "width", (double) gdk_pixbuf_get_width(tarjs[i].tar),
-	            "height", (double) gdk_pixbuf_get_height(tarjs[i].tar),
-	            NULL);
+	gtk_widget_set_size_request(canvas->get_widget(), width, height);
+	canvas->set_bounds(0, 0, width, height);
 
-	if(!image) {
+	auto *bg_image = new TegCanvasImage(tarjs[i].tar, 0.0, 0.0);
+	canvas->get_root()->add_child(bg_image);
+
+	if(!bg_image) {
 		textmsg(M_ERR, _("Error creating image\n"));
 	}
 
-	image = goo_canvas_text_new(
-	            goo_canvas_get_root_item(GOO_CANVAS(canvas)),
+	auto *country_text = new TegCanvasText(
 	            countries_get_name(pP->id),
-	            (double) gdk_pixbuf_get_width(tarjs[i].tar)/2,
+	            (double) width/2,
 	            (double) cards.pos_y,
-	            (double) -1,
-	            GOO_CANVAS_ANCHOR_NORTH,
-	            "height", (double) -1,
-	            "font", HELVETICA_12_FONT,
-	            "fill-color", "brown",
-	            NULL);
+	            -1.0,
+	            TEG_CANVAS_ANCHOR_NORTH,
+	            HELVETICA_12_FONT,
+	            "brown");
+	canvas->get_root()->add_child(country_text);
 
-	if(!image) {
+	if(!country_text) {
 		textmsg(M_ERR, _("Error creating image\n"));
 	}
 
-	image = goo_canvas_text_new(
-	            goo_canvas_get_root_item(GOO_CANVAS(canvas)),
+	auto *continent_text = new TegCanvasText(
 	            cont_get_name(pP->continente),
-	            (double) gdk_pixbuf_get_width(tarjs[i].tar)/2,
+	            (double) width/2,
 	            (double) cards.pos_y + 15,
-	            (double) -1,
-	            GOO_CANVAS_ANCHOR_NORTH,
-	            "height", (double) -1,
-	            "font", HELVETICA_8_FONT,
-	            "fill-color", "brown",
-	            NULL);
+	            -1.0,
+	            TEG_CANVAS_ANCHOR_NORTH,
+	            HELVETICA_8_FONT,
+	            "brown");
+	canvas->get_root()->add_child(continent_text);
 
-	if(!image) {
+	if(!continent_text) {
 		textmsg(M_ERR, _("Error creating image\n"));
 	}
 
-	gtk_box_pack_start(GTK_BOX(vbox), GTK_WIDGET(canvas), TRUE, TRUE, 0);
-	gtk_widget_show(canvas);
+	gtk_box_pack_start(GTK_BOX(vbox), canvas->get_widget(), TRUE, TRUE, 0);
+	gtk_widget_show(canvas->get_widget());
 
 	/* botones */
 	button_armies = gtk_button_new_with_label(_("Put 2 armies"));

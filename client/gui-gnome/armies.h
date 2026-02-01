@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include <goocanvas.h>
+#include "tegcanvas.h"
 #include "../../common/common.h"
 
 namespace teg::client::callbacks
@@ -29,7 +29,7 @@ namespace teg::client::callbacks
 typedef struct _armies_pos {
 	int cant;
 	int orig_cant;
-	GooCanvasItem *armies_text;
+	TegCanvasText *armies_text;
 } ARMIES_POS, *PARMIES_POS;
 
 TEG_STATUS armies_add(int country);
@@ -37,6 +37,6 @@ TEG_STATUS armies_del(int country);
 TEG_STATUS armies_view(int cant, int conts);
 TEG_STATUS armies_view_more(int cant);
 TEG_STATUS armies_unview();
-TEG_STATUS armies_init(GooCanvasItem *group);
+TEG_STATUS armies_init(TegCanvasGroup *group);
 
 }

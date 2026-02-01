@@ -29,7 +29,6 @@
 
 #include <assert.h>
 #include <math.h>
-#include <goocanvas.h>
 #include <glib/gi18n.h>
 
 #include "client.h"
@@ -40,6 +39,7 @@
 #include "colors.h"
 #include "priv.h"
 #include "fonts.h"
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
@@ -58,12 +58,12 @@ static GtkWidget *status_treeview=NULL;
 
 static GtkWidget *ministatus = NULL;
 
-static GtkWidget* mainstatus_canvas = NULL;
+static TegCanvas *mainstatus_canvas = NULL;
 
-static GooCanvasItem *players_color[maximum_player_count];
-static GooCanvasItem *color_started_item;
-static GooCanvasItem *round_number_item;
-static GooCanvasItem *players_color_over;
+static TegCanvasImage *players_color[maximum_player_count];
+static TegCanvasImage *color_started_item;
+static TegCanvasText *round_number_item;
+static TegCanvasImage *players_color_over;
 
 static GtkListStore *status_create_model(void)
 {
@@ -364,7 +364,7 @@ TEG_STATUS mainstatus_create(GtkWidget **window)
 		goto error;
 	}
 
-	mainstatus_canvas = goo_canvas_new();
+	mainstatus_canvas = new TegCanvas();
 	if(! mainstatus_canvas) {
 		goto error;
 	}
@@ -372,12 +372,9 @@ TEG_STATUS mainstatus_create(GtkWidget **window)
 	/* load colors for started_item, and player_colors */
 	colors_load_images();
 
-	gtk_widget_set_size_request(mainstatus_canvas,
+	gtk_widget_set_size_request(mainstatus_canvas->get_widget(),
 	                            MAINSTATUS_X, MAINSTATUS_Y + 1);
-	goo_canvas_set_bounds(GOO_CANVAS(mainstatus_canvas), 0, 0,
-	                      MAINSTATUS_X, MAINSTATUS_Y);
-	g_object_set(mainstatus_canvas, "anchor",
-	             GOO_CANVAS_ANCHOR_CENTER, NULL);
+	mainstatus_canvas->set_bounds(0, 0, MAINSTATUS_X, MAINSTATUS_Y);
 
 	/* background */
 	if(gui_theme.toolbar_custom && gui_theme.toolbar_name) {
@@ -388,17 +385,9 @@ TEG_STATUS mainstatus_create(GtkWidget **window)
 		im = gdk_pixbuf_new_from_file(filename, NULL);
 
 		if(im) {
-			goo_canvas_image_new(
-			    goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
-			    im,
-			    0.0,
-			    0.0,
-			    /* "width", (double) gdk_pixbuf_get_width(im), */
-			    /* "height", (double) gdk_pixbuf_get_height(im), */
-			    "width", (double) MAINSTATUS_X,
-			    "height", (double) MAINSTATUS_Y,
-			    "scale-to-fit", TRUE,
-			    NULL);
+			auto *bg_image = new TegCanvasImage(im, 0.0, 0.0);
+			bg_image->set_scale_to_fit(true, MAINSTATUS_X, MAINSTATUS_Y);
+			mainstatus_canvas->get_root()->add_child(bg_image);
 
 			failed = 0;
 
@@ -408,109 +397,83 @@ TEG_STATUS mainstatus_create(GtkWidget **window)
 
 	/* load default background */
 	if(failed) {
-		goo_canvas_rect_new(
-		    goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
-		    0.0,
-		    0.0,
-		    (double) MAINSTATUS_X,
-		    (double) MAINSTATUS_Y,
-		    "fill-color", "light green",
-		    "stroke-color", "black",
-		    NULL);
+		auto *bg_rect = new TegCanvasRect(0.0, 0.0, MAINSTATUS_X, MAINSTATUS_Y,
+		                                  "light green", "black");
+		mainstatus_canvas->get_root()->add_child(bg_rect);
 	}
 
 	/* round started by */
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
-	    _("Round started by:"),
-	    (double) ROUND_OFFSET,
-	    (double) 3,
-	    (double) -1,
-	    GOO_CANVAS_ANCHOR_NORTH_EAST,
-	    "height", (double) -1,
-	    "font", HELVETICA_10_FONT,
-	    "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	    NULL);
+	{
+		auto *text = new TegCanvasText(
+		    _("Round started by:"),
+		    (double) ROUND_OFFSET, 3.0,
+		    -1.0,
+		    TEG_CANVAS_ANCHOR_NORTH_EAST,
+		    HELVETICA_10_FONT,
+		    gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+		mainstatus_canvas->get_root()->add_child(text);
+	}
 
-	color_started_item = goo_canvas_image_new(
-	                         goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	color_started_item = new TegCanvasImage(
 	                         g_color_circles[maximum_player_count],
 	                         (double) ROUND_OFFSET + 4,
-	                         (double) 4,
-	                         "width", (double) gdk_pixbuf_get_width(g_color_circles[maximum_player_count]),
-	                         "height", (double) gdk_pixbuf_get_height(g_color_circles[maximum_player_count]),
-	                         NULL);
-	g_object_set(color_started_item, "visibility",
-	             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+	                         4.0);
+	mainstatus_canvas->get_root()->add_child(color_started_item);
+	color_started_item->set_visible(false);
 
 	/* round number */
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
-	    _("Round number:"),
-	    (double) ROUND_OFFSET,
-	    (double) MAINSTATUS_Y/2 + 1,
-	    (double) -1,
-	    GOO_CANVAS_ANCHOR_NORTH_EAST,
-	    "height", (double) -1,
-	    "font", HELVETICA_10_FONT,
-	    "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	    NULL);
+	{
+		auto *text = new TegCanvasText(
+		    _("Round number:"),
+		    (double) ROUND_OFFSET, (double) MAINSTATUS_Y/2 + 1,
+		    -1.0,
+		    TEG_CANVAS_ANCHOR_NORTH_EAST,
+		    HELVETICA_10_FONT,
+		    gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+		mainstatus_canvas->get_root()->add_child(text);
+	}
 
-	round_number_item = goo_canvas_text_new(
-	                        goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	round_number_item = new TegCanvasText(
 	                        _("?"),
-	                        (double) ROUND_OFFSET + 4,
-	                        (double) MAINSTATUS_Y/2 + 2,
-	                        (double) -1,
-	                        GOO_CANVAS_ANCHOR_NORTH_WEST,
-	                        "height", (double) -1,
-	                        "font", HELVETICA_12_FONT,
-	                        "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	                        NULL);
+	                        (double) ROUND_OFFSET + 4, (double) MAINSTATUS_Y/2 + 2,
+	                        -1.0,
+	                        TEG_CANVAS_ANCHOR_NORTH_WEST,
+	                        HELVETICA_12_FONT,
+	                        gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+	mainstatus_canvas->get_root()->add_child(round_number_item);
 
 	/* players turn */
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
-	    _("Players turn:"),
-	    (double) PLAYERS_COLORS_OFFSET - 4,
-	    (double) 3,
-	    (double) -1,
-	    GOO_CANVAS_ANCHOR_NORTH_EAST,
-	    "height", (double) -1,
-	    "font", HELVETICA_10_FONT,
-	    "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	    NULL);
+	{
+		auto *text = new TegCanvasText(
+		    _("Players turn:"),
+		    (double) PLAYERS_COLORS_OFFSET - 4, 3.0,
+		    -1.0,
+		    TEG_CANVAS_ANCHOR_NORTH_EAST,
+		    HELVETICA_10_FONT,
+		    gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+		mainstatus_canvas->get_root()->add_child(text);
+	}
 
 	/* create canvas for the circles & and load the circles */
 	for(unsigned i=0; i<maximum_player_count; i++) {
-		players_color[i] = goo_canvas_image_new(
-		                       goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+		players_color[i] = new TegCanvasImage(
 		                       g_color_circles[maximum_player_count],
-		                       0.0,
-		                       0.0,
-		                       "width", (double) gdk_pixbuf_get_width(g_color_circles[maximum_player_count]),
-		                       "height", (double) gdk_pixbuf_get_height(g_color_circles[maximum_player_count]),
-		                       NULL);
-		g_object_set(players_color[i], "visibility",
-		             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+		                       0.0, 0.0);
+		mainstatus_canvas->get_root()->add_child(players_color[i]);
+		players_color[i]->set_visible(false);
 	}
 
-	players_color_over = goo_canvas_image_new(
-	                         goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	players_color_over = new TegCanvasImage(
 	                         g_color_circle_over,
-	                         0.0,
-	                         0.0,
-	                         "width", (double) gdk_pixbuf_get_width(g_color_circle_over),
-	                         "height", (double) gdk_pixbuf_get_height(g_color_circle_over),
-	                         NULL);
-	g_object_set(players_color_over, "visibility",
-	             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+	                         0.0, 0.0);
+	mainstatus_canvas->get_root()->add_child(players_color_over);
+	players_color_over->set_visible(false);
 
 
 	mainstatus_update();
 
-	*window = mainstatus_canvas;
-	gtk_widget_show(mainstatus_canvas);
+	*window = mainstatus_canvas->get_widget();
+	gtk_widget_show(mainstatus_canvas->get_widget());
 	return TEG_STATUS_SUCCESS;
 
 error:
@@ -525,34 +488,24 @@ TEG_STATUS mainstatus_update_colors()
 
 	int i=0;
 
-	g_object_set(players_color_over, "visibility",
-	             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+	players_color_over->set_visible(false);
 	players_map_int([&i](Player& player) {
 
 		if(player.color >= 0 && player.numjug >= 0) {
-			g_object_set(players_color[i], "visibility",
-			             GOO_CANVAS_ITEM_VISIBLE, NULL);
+			players_color[i]->set_visible(true);
 
 			if(g_game.whos_turn == player.numjug) {
-				g_object_set(
-				    players_color_over,
-				    "pixbuf", g_color_circle_over,
-				    "x", (double) PLAYERS_COLORS_OFFSET - 1 + (i%3) * 14,
-				    "y", (double) 2 + 13 * (i<3?0:1),
-				    "width", (double) gdk_pixbuf_get_width(g_color_circle_over) + 4,
-				    "height", (double) gdk_pixbuf_get_height(g_color_circle_over) + 4,
-				    "visibility", GOO_CANVAS_ITEM_VISIBLE,
-				    NULL);
+				players_color_over->set_pixbuf(g_color_circle_over);
+				players_color_over->set_position(
+				    (double) PLAYERS_COLORS_OFFSET - 1 + (i%3) * 14,
+				    (double) 2 + 13 * (i<3?0:1));
+				players_color_over->set_visible(true);
 			}
 
-			g_object_set(
-			    players_color[i],
-			    "pixbuf", g_color_circles[player.color],
-			    "x", (double) PLAYERS_COLORS_OFFSET + (i%3) * 14,
-			    "y", (double) 4 + 13 * (i<3?0:1),
-			    "width", (double) gdk_pixbuf_get_width(g_color_circles[player.color]),
-			    "height", (double) gdk_pixbuf_get_height(g_color_circles[player.color]),
-			    NULL);
+			players_color[i]->set_pixbuf(g_color_circles[player.color]);
+			players_color[i]->set_position(
+			    (double) PLAYERS_COLORS_OFFSET + (i%3) * 14,
+			    (double) 4 + 13 * (i<3?0:1));
 
 			i++;
 		}
@@ -562,23 +515,18 @@ TEG_STATUS mainstatus_update_colors()
 
 	{
 		PCPLAYER pJ;
-		g_object_set(color_started_item, "visibility",
-		             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+		color_started_item->set_visible(false);
 		if(g_game.who_started_round >= 0 && g_game.who_started_round < maximum_player_count) {
 
 			if(player_whois(g_game.who_started_round, &pJ) == TEG_STATUS_SUCCESS) {
-				g_object_set(
-				    color_started_item,
-				    "pixbuf", g_color_circles[pJ->color],
-				    "visibility", GOO_CANVAS_ITEM_VISIBLE,
-				    NULL);
+				color_started_item->set_pixbuf(g_color_circles[pJ->color]);
+				color_started_item->set_visible(true);
 			}
 		}
 	}
 
 	for(; i < maximum_player_count ; i++)
-		g_object_set(players_color[i], "visibility",
-		             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+		players_color[i]->set_visible(false);
 
 	return TEG_STATUS_SUCCESS;
 }
@@ -587,9 +535,9 @@ TEG_STATUS mainstatus_update()
 {
 	char buffer[256];
 	static int offset_right=-1, offset_left=-1;
-	static GooCanvasItem *gamestatus_item = NULL;
-	static GooCanvasItem *country_item = NULL;
-	static GooCanvasItem *cont_item = NULL;
+	static TegCanvasText *gamestatus_item = NULL;
+	static TegCanvasText *country_item = NULL;
+	static TegCanvasText *cont_item = NULL;
 
 
 	if(! mainstatus_canvas) {
@@ -604,25 +552,25 @@ TEG_STATUS mainstatus_update()
 	/* game status */
 
 	if(gamestatus_item) {
-		goo_canvas_item_remove(gamestatus_item);
+		mainstatus_canvas->get_root()->remove_child(gamestatus_item);
+		delete gamestatus_item;
 		gamestatus_item = NULL;
 	}
 
-	gamestatus_item = goo_canvas_text_new(
-	                      goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	gamestatus_item = new TegCanvasText(
 	                      _(g_estados[g_game.estado]),
 	                      (double)(MAINSTATUS_X + offset_right),
 	                      (double)(MAINSTATUS_Y/2),
-	                      (double) -1,
-	                      GOO_CANVAS_ANCHOR_EAST,
-	                      "height", (double) -1,
-	                      "font", HELVETICA_14_FONT,
-	                      "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	                      NULL);
+	                      -1.0,
+	                      TEG_CANVAS_ANCHOR_EAST,
+	                      HELVETICA_14_FONT,
+	                      gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+	mainstatus_canvas->get_root()->add_child(gamestatus_item);
 
 	/* country */
 	if(country_item) {
-		goo_canvas_item_remove(country_item);
+		mainstatus_canvas->get_root()->remove_child(country_item);
+		delete country_item;
 		country_item = NULL;
 	}
 
@@ -632,21 +580,19 @@ TEG_STATUS mainstatus_update()
 		snprintf(buffer, sizeof(buffer)-1, "%s", countries_get_name(gui_private.country_i_am));
 	}
 
-	country_item = goo_canvas_text_new(
-	                   goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	country_item = new TegCanvasText(
 	                   buffer,
-	                   (double) offset_left,
-	                   (double)(2),
-	                   (double) -1,
-	                   GOO_CANVAS_ANCHOR_NORTH_WEST,
-	                   "height", (double) -1,
-	                   "font", HELVETICA_12_FONT,
-	                   "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	                   NULL);
+	                   (double) offset_left, 2.0,
+	                   -1.0,
+	                   TEG_CANVAS_ANCHOR_NORTH_WEST,
+	                   HELVETICA_12_FONT,
+	                   gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+	mainstatus_canvas->get_root()->add_child(country_item);
 
 	/* continent */
 	if(cont_item) {
-		goo_canvas_item_remove(cont_item);
+		mainstatus_canvas->get_root()->remove_child(cont_item);
+		delete cont_item;
 		cont_item = NULL;
 	}
 
@@ -656,33 +602,26 @@ TEG_STATUS mainstatus_update()
 		snprintf(buffer, sizeof(buffer)-1, "%s", cont_get_name(g_countries[gui_private.country_i_am].continente));
 	}
 
-	cont_item = goo_canvas_text_new(
-	                goo_canvas_get_root_item(GOO_CANVAS(mainstatus_canvas)),
+	cont_item = new TegCanvasText(
 	                buffer,
-	                (double) offset_left,
-	                (double)(16),
-	                (double) -1,
-	                GOO_CANVAS_ANCHOR_NORTH_WEST,
-	                "height", (double) -1,
-	                "font", HELVETICA_10_FONT,
-	                "fill-color", gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black",
-	                NULL);
+	                (double) offset_left, 16.0,
+	                -1.0,
+	                TEG_CANVAS_ANCHOR_NORTH_WEST,
+	                HELVETICA_10_FONT,
+	                gui_theme.toolbar_custom && gui_theme.toolbar_text_color ? gui_theme.toolbar_text_color : "black");
+	mainstatus_canvas->get_root()->add_child(cont_item);
 
 	/* round number */
 	{
 		char buffer[256];
 
-		g_object_set(round_number_item, "visibility",
-		             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+		round_number_item->set_visible(false);
 		if(g_game.round_number >= 0) {
 
 			sprintf(buffer, "%d", g_game.round_number);
 
-			g_object_set(
-			    round_number_item,
-			    "text", buffer,
-			    "visibility", GOO_CANVAS_ITEM_VISIBLE,
-			    NULL);
+			round_number_item->set_text(buffer);
+			round_number_item->set_visible(true);
 		}
 	}
 

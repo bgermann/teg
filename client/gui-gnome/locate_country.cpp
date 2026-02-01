@@ -23,9 +23,10 @@
 #  include <config.h>
 #endif
 
-#include <goocanvas.h>
 #include <assert.h>
+#include <gtk/gtk.h>
 
+#include "tegcanvas.h"
 #include "client.h"
 
 #include "locate_country.h"
@@ -71,14 +72,20 @@ static gint timeout_cb(gpointer data)
 
 		if(list_locate_countries[i].is_hidden) {
 			list_locate_countries[i].is_hidden = FALSE;
-			g_object_set(G_countries[ list_locate_countries[i].country ].country_item, "visibility", GOO_CANVAS_ITEM_VISIBLE, NULL);
+			TegCanvasImage *item = G_countries[ list_locate_countries[i].country ].country_item;
+			if (item) {
+				item->set_visible(true);
+			}
 
 			if(++list_locate_countries[i].number_times_refreshed == MAX_REFRESHES_COUNTRY) {
 				locate_country_init_entry(&list_locate_countries[i]);
 			}
 		} else {
 			list_locate_countries[i].is_hidden = TRUE;
-			g_object_set(G_countries[ list_locate_countries[i].country ].country_item, "visibility", GOO_CANVAS_ITEM_INVISIBLE, NULL);
+			TegCanvasImage *item = G_countries[ list_locate_countries[i].country ].country_item;
+			if (item) {
+				item->set_visible(false);
+			}
 		}
 
 	}
@@ -91,16 +98,20 @@ static gint timeout_cb(gpointer data)
 
 		if(list_locate_armies[i].is_hidden) {
 			list_locate_armies[i].is_hidden = FALSE;
-			g_object_set(G_countries[ list_locate_armies[i].country ].ellip_item, "visibility", GOO_CANVAS_ITEM_VISIBLE, NULL);
-			g_object_set(G_countries[ list_locate_armies[i].country ].text_item, "visibility", GOO_CANVAS_ITEM_VISIBLE, NULL);
+			TegCanvasEllipse *ellip = G_countries[ list_locate_armies[i].country ].ellip_item;
+			TegCanvasText *text = G_countries[ list_locate_armies[i].country ].text_item;
+			if (ellip) ellip->set_visible(true);
+			if (text) text->set_visible(true);
 
 			if(++list_locate_armies[i].number_times_refreshed == MAX_REFRESHES_ARMY) {
 				locate_country_init_entry(&list_locate_armies[i]);
 			}
 		} else {
 			list_locate_armies[i].is_hidden = TRUE;
-			g_object_set(G_countries[ list_locate_armies[i].country ].ellip_item, "visibility", GOO_CANVAS_ITEM_INVISIBLE, NULL);
-			g_object_set(G_countries[ list_locate_armies[i].country ].text_item, "visibility", GOO_CANVAS_ITEM_INVISIBLE, NULL);
+			TegCanvasEllipse *ellip = G_countries[ list_locate_armies[i].country ].ellip_item;
+			TegCanvasText *text = G_countries[ list_locate_armies[i].country ].text_item;
+			if (ellip) ellip->set_visible(false);
+			if (text) text->set_visible(false);
 		}
 
 	}

@@ -27,7 +27,6 @@
 #endif
 
 #include <assert.h>
-#include <goocanvas.h>
 #include <glib/gi18n.h>
 
 #include "../../common/tegdebug.h"
@@ -39,6 +38,7 @@
 #include "connect.h"
 #include "priv.h"
 #include "colors.h"
+#include "tegcanvas.h"
 
 #define GNOME_PAD_SMALL 4
 
@@ -267,8 +267,6 @@ static void colortype_ok_cb(GtkDialog *dialog, gint id, gpointer data)
 static GtkWidget *create_color_button(int i)
 {
 	GtkWidget *vbox;
-	GooCanvasItem *image;
-	GtkWidget	*canvas;
 
 	if(i < 0 || i >= maximum_player_count) {
 		return NULL;
@@ -279,32 +277,26 @@ static GtkWidget *create_color_button(int i)
 		return NULL;
 	}
 
-	canvas = goo_canvas_new();
+	int width = gdk_pixbuf_get_width(g_color_players[i]);
+	int height = gdk_pixbuf_get_height(g_color_players[i]);
+
+	auto *canvas = new TegCanvas();
 	if(! canvas) {
 		return NULL;
 	}
 
-	gtk_widget_set_size_request(canvas,
-	                            gdk_pixbuf_get_width(g_color_players[i]),
-	                            gdk_pixbuf_get_height(g_color_players[i]));
-	goo_canvas_set_bounds(GOO_CANVAS(canvas), 0, 0,
-	                      gdk_pixbuf_get_width(g_color_players[i]),
-	                      gdk_pixbuf_get_height(g_color_players[i]));
-	image = goo_canvas_image_new(
-	            goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	            g_color_players[i],
-	            0.0,
-	            0.0,
-	            "width", (double) gdk_pixbuf_get_width(g_color_players[i]),
-	            "height", (double) gdk_pixbuf_get_height(g_color_players[i]),
-	            NULL);
+	gtk_widget_set_size_request(canvas->get_widget(), width, height);
+	canvas->set_bounds(0, 0, width, height);
+
+	auto *image = new TegCanvasImage(g_color_players[i], 0.0, 0.0);
+	canvas->get_root()->add_child(image);
 
 	if(! image) {
 		return NULL;
 	}
 
-	gtk_box_pack_start(GTK_BOX(vbox), GTK_WIDGET(canvas), TRUE, TRUE, 0);
-	gtk_widget_show(canvas);
+	gtk_box_pack_start(GTK_BOX(vbox), canvas->get_widget(), TRUE, TRUE, 0);
+	gtk_widget_show(canvas->get_widget());
 
 	if(i==0) {
 		boton_color[i] = gtk_radio_button_new_with_label(NULL, _(g_colores[i]));

@@ -25,7 +25,6 @@
 #  include <config.h>
 #endif
 
-#include <goocanvas.h>
 #include <glib/gi18n.h>
 
 #include "client.h"
@@ -37,6 +36,7 @@
 #include "support.h"
 #include "mission.h"
 #include "fonts.h"
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
@@ -58,9 +58,9 @@ static TEG_STATUS mission_load()
 	return TEG_STATUS_SUCCESS;
 }
 
-static GtkWidget     *canvas=NULL;
-static GooCanvasItem *imagetxt=NULL;
-static GooCanvasItem *imagetxt2=NULL;
+static TegCanvas     *canvas=NULL;
+static TegCanvasText *imagetxt=NULL;
+static TegCanvasText *imagetxt2=NULL;
 
 static void nullify_canvas(void)
 {
@@ -76,7 +76,10 @@ static TEG_STATUS mission_view_number(GtkWidget *dialog)
 	}
 
 	if(canvas == NULL) {
-		canvas = goo_canvas_new();
+		int width = gdk_pixbuf_get_width(tar_mission);
+		int height = gdk_pixbuf_get_height(tar_mission);
+
+		canvas = new TegCanvas();
 		/* Destroying the dialog unrefs the canvas and all of
 		 * its children, however sometimes some of them become
 		 * dangling pointers while the logic relies them to be
@@ -84,52 +87,41 @@ static TEG_STATUS mission_view_number(GtkWidget *dialog)
 		 * used instead because these are invalid objects so a
 		 * crash is inevitable.  */
 		g_signal_connect_swapped(dialog, "destroy",
-		                         nullify_canvas, NULL);
-		gtk_widget_set_halign(canvas, GTK_ALIGN_CENTER);
-		gtk_widget_set_size_request(canvas,
-		                            gdk_pixbuf_get_width(tar_mission),
-		                            gdk_pixbuf_get_height(tar_mission));
-		goo_canvas_set_bounds(GOO_CANVAS(canvas), 0, 0,
-		                      gdk_pixbuf_get_width(tar_mission),
-		                      gdk_pixbuf_get_height(tar_mission));
-		goo_canvas_image_new(
-		    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-		    tar_mission,
-		    0.0,
-		    0.0,
-		    "width", (double) gdk_pixbuf_get_width(tar_mission),
-		    "height", (double) gdk_pixbuf_get_height(tar_mission),
-		    NULL);
+		                         G_CALLBACK(nullify_canvas), NULL);
+		gtk_widget_set_halign(canvas->get_widget(), GTK_ALIGN_CENTER);
+		gtk_widget_set_size_request(canvas->get_widget(), width, height);
+		canvas->set_bounds(0, 0, width, height);
 
+		auto *bg_image = new TegCanvasImage(tar_mission, 0.0, 0.0);
+		canvas->get_root()->add_child(bg_image);
 
 		g_object_unref(tar_mission);
 		tar_mission = NULL;
 
 		gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area
 		                           (GTK_DIALOG(dialog))),
-		                   GTK_WIDGET(canvas), TRUE, TRUE, 0);
+		                   canvas->get_widget(), TRUE, TRUE, 0);
 	}
 
 
 	if(imagetxt) {
-		goo_canvas_item_remove(imagetxt);
+		canvas->get_root()->remove_child(imagetxt);
+		delete imagetxt;
 		imagetxt = NULL;
 	}
 
-	imagetxt = goo_canvas_text_new(
-	               goo_canvas_get_root_item(GOO_CANVAS(canvas)),
+	imagetxt = new TegCanvasText(
 	               missions_get_name(mission_number).c_str(),
-	               (double) 4,
-	               (double) 10,
-	               (double) -1,
-	               GOO_CANVAS_ANCHOR_NORTH_WEST,
-	               "height", (double) -1,
-	               "font", HELVETICA_12_FONT,
-	               "fill-color", "brown",
-	               NULL);
+	               4.0, 10.0,
+	               -1.0,
+	               TEG_CANVAS_ANCHOR_NORTH_WEST,
+	               HELVETICA_12_FONT,
+	               "brown");
+	canvas->get_root()->add_child(imagetxt);
 
 	if(imagetxt2) {
-		goo_canvas_item_remove(imagetxt2);
+		canvas->get_root()->remove_child(imagetxt2);
+		delete imagetxt2;
 		imagetxt2 = NULL;
 	}
 
@@ -142,84 +134,61 @@ static TEG_STATUS mission_view_number(GtkWidget *dialog)
 			text = _("[This is the common mission.]");
 		}
 
-		imagetxt2 = goo_canvas_text_new(
-		                goo_canvas_get_root_item(GOO_CANVAS(canvas)),
+		imagetxt2 = new TegCanvasText(
 		                text,
-		                (double) 4,
-		                (double) 124,
-		                (double) -1,
-		                GOO_CANVAS_ANCHOR_NORTH_WEST,
-		                "height", (double) -1,
-		                "font", HELVETICA_10_FONT,
-		                "fill-color", "brown",
-		                NULL);
+		                4.0, 124.0,
+		                -1.0,
+		                TEG_CANVAS_ANCHOR_NORTH_WEST,
+		                HELVETICA_10_FONT,
+		                "brown");
+		canvas->get_root()->add_child(imagetxt2);
 	}
 
-	gtk_widget_show(canvas);
+	gtk_widget_show(canvas->get_widget());
 
 	return TEG_STATUS_SUCCESS;
 }
 
 TEG_STATUS mission_view_fake_number(GtkWidget *frame, int mission)
 {
-	GtkWidget	*fcanvas;
-	char *text;
-
 	if(mission_load() != TEG_STATUS_SUCCESS) {
 		return TEG_STATUS_ERROR;
 	}
 
-	fcanvas = goo_canvas_new();
-	gtk_widget_set_size_request(fcanvas,
-	                            gdk_pixbuf_get_width(tar_mission),
-	                            gdk_pixbuf_get_height(tar_mission));
-	goo_canvas_set_bounds(GOO_CANVAS(fcanvas), 0, 0,
-	                      gdk_pixbuf_get_width(tar_mission),
-	                      gdk_pixbuf_get_height(tar_mission));
-	goo_canvas_image_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(fcanvas)),
-	    tar_mission,
-	    0.0,
-	    0.0,
-	    "width", (double) gdk_pixbuf_get_width(tar_mission),
-	    "height", (double) gdk_pixbuf_get_height(tar_mission),
-	    NULL);
+	int width = gdk_pixbuf_get_width(tar_mission);
+	int height = gdk_pixbuf_get_height(tar_mission);
+
+	auto *fcanvas = new TegCanvas();
+	gtk_widget_set_size_request(fcanvas->get_widget(), width, height);
+	fcanvas->set_bounds(0, 0, width, height);
+
+	auto *bg_image = new TegCanvasImage(tar_mission, 0.0, 0.0);
+	fcanvas->get_root()->add_child(bg_image);
 
 	g_object_unref(tar_mission);
 	tar_mission = NULL;
-#if 0
-	gtk_signal_connect(GTK_OBJECT(imagebg), "destroy",
-	                   (GtkSignalFunc) free_imlib_image,
-	                   tar_mission);
-#endif
 
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(fcanvas)),
+	auto *text1 = new TegCanvasText(
 	    missions_get_name(mission).c_str(),
-	    (double) 4,
-	    (double) 10,
-	    (double) -1,
-	    GOO_CANVAS_ANCHOR_NORTH_WEST,
-	    "height", (double) -1,
-	    "font", HELVETICA_12_FONT,
-	    "fill-color", "brown",
-	    NULL);
+	    4.0, 10.0,
+	    -1.0,
+	    TEG_CANVAS_ANCHOR_NORTH_WEST,
+	    HELVETICA_12_FONT,
+	    "brown");
+	fcanvas->get_root()->add_child(text1);
 
-	text = _("[Accomplished mission]");
+	char *text = _("[Accomplished mission]");
 
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(fcanvas)),
+	auto *text2 = new TegCanvasText(
 	    text,
-	    (double) 4,
-	    (double) 124,
-	    (double) -1,
-	    GOO_CANVAS_ANCHOR_NORTH_WEST,
-	    "height", (double) -1,
-	    "font", HELVETICA_10_FONT,
-	    "fill-color", "brown",
-	    NULL);
+	    4.0, 124.0,
+	    -1.0,
+	    TEG_CANVAS_ANCHOR_NORTH_WEST,
+	    HELVETICA_10_FONT,
+	    "brown");
+	fcanvas->get_root()->add_child(text2);
 
-	gtk_container_add(GTK_CONTAINER(frame), GTK_WIDGET(fcanvas));
+	gtk_container_add(GTK_CONTAINER(frame), fcanvas->get_widget());
 
 	return TEG_STATUS_SUCCESS;
 }

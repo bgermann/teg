@@ -29,9 +29,10 @@
 #include <stdio.h>
 #include <iconv.h>
 
-#include <goocanvas.h>
+#include <gtk/gtk.h>
 #include <glib/gi18n.h>
 
+#include "tegcanvas.h"
 #include "../../common/execute.hpp"
 #include "client.h"
 #include "support.h"
@@ -83,7 +84,6 @@ std::filesystem::path load_pixmap_file(char const *name)
 void teg_dialog(char* title, char* bigtitle, char* data)
 {
 	GtkWidget* dialog;
-	GtkWidget* canvas;
 
 	dialog = gtk_dialog_new_with_buttons(title,
 	                                     GTK_WINDOW(main_window),
@@ -91,61 +91,46 @@ void teg_dialog(char* title, char* bigtitle, char* data)
 	                                     _("_OK"), GTK_RESPONSE_OK,
 	                                     NULL);
 
-	canvas = goo_canvas_new();
-	gtk_widget_set_size_request(canvas, TEG_DIALOG_X, TEG_DIALOG_Y);
-	goo_canvas_set_bounds(GOO_CANVAS(canvas), 0, 0, TEG_DIALOG_X,
-	                      TEG_DIALOG_Y);
+	TegCanvas *canvas = new TegCanvas();
+	GtkWidget *canvas_widget = canvas->get_widget();
+	gtk_widget_set_size_request(canvas_widget, TEG_DIALOG_X, TEG_DIALOG_Y);
+	canvas->set_bounds(0, 0, TEG_DIALOG_X, TEG_DIALOG_Y);
 
-	goo_canvas_rect_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    0.0,
-	    0.0,
-	    (double) TEG_DIALOG_X,
-	    TEG_DIALOG_Y_NEW,
-	    "fill-color", "black",
-	    "stroke-color", "black",
-	    NULL);
+	TegCanvasGroup *root = canvas->get_root();
 
-	goo_canvas_rect_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    0.0,
-	    TEG_DIALOG_Y_NEW,
-	    (double) TEG_DIALOG_X,
-	    (double) TEG_DIALOG_Y,
-	    "fill-color", "light green",
-	    "stroke-color", "light green",
-	    NULL);
+	TegCanvasRect *header = new TegCanvasRect(canvas, 0.0, 0.0,
+	    (double) TEG_DIALOG_X, TEG_DIALOG_Y_NEW);
+	header->set_fill_color("black");
+	header->set_stroke_color("black");
+	root->add_child(header);
 
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    bigtitle,
-	    (double)(TEG_DIALOG_X/2),
-	    (double) 10,
-	    -1,
-	    GOO_CANVAS_ANCHOR_NORTH,
-	    "font", HELVETICA_20_BFONT,
-	    "fill-color", "white",
-	    NULL);
+	TegCanvasRect *body = new TegCanvasRect(canvas, 0.0, TEG_DIALOG_Y_NEW,
+	    (double) TEG_DIALOG_X, (double) TEG_DIALOG_Y - TEG_DIALOG_Y_NEW);
+	body->set_fill_color("light green");
+	body->set_stroke_color("light green");
+	root->add_child(body);
 
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    data,
-	    (double) 4,
-	    (double) 60,
-	    -1,
-	    GOO_CANVAS_ANCHOR_NORTH_WEST,
-	    "font", HELVETICA_12_FONT,
-	    "fill-color", "black",
-	    NULL);
+	TegCanvasText *title_text = new TegCanvasText(canvas, bigtitle,
+	    (double)(TEG_DIALOG_X/2), (double) 10, -1, TegCanvasAnchor::NORTH);
+	title_text->set_font(HELVETICA_20_BFONT);
+	title_text->set_fill_color("white");
+	root->add_child(title_text);
+
+	TegCanvasText *data_text = new TegCanvasText(canvas, data,
+	    (double) 4, (double) 60, -1, TegCanvasAnchor::NORTH_WEST);
+	data_text->set_font(HELVETICA_12_FONT);
+	data_text->set_fill_color("black");
+	root->add_child(data_text);
 
 	gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area
-	                           (GTK_DIALOG(dialog))), GTK_WIDGET(canvas),
+	                           (GTK_DIALOG(dialog))), canvas_widget,
 	                   TRUE, TRUE, 0);
 
-	gtk_widget_show(canvas);
+	gtk_widget_show(canvas_widget);
 	gtk_widget_show_all(dialog);
 	gtk_dialog_run(GTK_DIALOG(dialog));
 	gtk_widget_destroy(dialog);
+	delete canvas;
 
 	return;
 }
@@ -157,7 +142,6 @@ void teg_dialog(char* title, char* bigtitle, char* data)
 GtkWidget* teg_dialog_new(char* title, char* bigtitle)
 {
 	GtkWidget* dialog;
-	GtkWidget* canvas;
 
 	dialog = gtk_dialog_new();
 
@@ -165,39 +149,31 @@ GtkWidget* teg_dialog_new(char* title, char* bigtitle)
 	gtk_window_set_transient_for(GTK_WINDOW(dialog),
 	                             GTK_WINDOW(main_window));
 
-	canvas = goo_canvas_new();
-	gtk_widget_set_size_request(canvas, TEG_DIALOG_X, TEG_DIALOG_Y_NEW);
-	gtk_widget_set_halign(canvas, GTK_ALIGN_CENTER);
-	goo_canvas_set_bounds(GOO_CANVAS(canvas), 0, 0, TEG_DIALOG_X,
-	                      TEG_DIALOG_Y_NEW);
+	TegCanvas *canvas = new TegCanvas();
+	GtkWidget *canvas_widget = canvas->get_widget();
+	gtk_widget_set_size_request(canvas_widget, TEG_DIALOG_X, TEG_DIALOG_Y_NEW);
+	gtk_widget_set_halign(canvas_widget, GTK_ALIGN_CENTER);
+	canvas->set_bounds(0, 0, TEG_DIALOG_X, TEG_DIALOG_Y_NEW);
 
-	goo_canvas_rect_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    0.0,
-	    0.0,
-	    (double) TEG_DIALOG_X,
-	    TEG_DIALOG_Y_NEW,
-	    "fill-color", "black",
-	    "stroke-color", "black",
-	    NULL);
+	TegCanvasGroup *root = canvas->get_root();
 
-	goo_canvas_text_new(
-	    goo_canvas_get_root_item(GOO_CANVAS(canvas)),
-	    bigtitle,
-	    (double)(TEG_DIALOG_X/2),
-	    (double) 10,
-	    -1,
-	    GOO_CANVAS_ANCHOR_NORTH,
-	    "font", HELVETICA_20_BFONT,
-	    "fill-color", "white",
-	    NULL);
+	TegCanvasRect *header = new TegCanvasRect(canvas, 0.0, 0.0,
+	    (double) TEG_DIALOG_X, TEG_DIALOG_Y_NEW);
+	header->set_fill_color("black");
+	header->set_stroke_color("black");
+	root->add_child(header);
 
+	TegCanvasText *title_text = new TegCanvasText(canvas, bigtitle,
+	    (double)(TEG_DIALOG_X/2), (double) 10, -1, TegCanvasAnchor::NORTH);
+	title_text->set_font(HELVETICA_20_BFONT);
+	title_text->set_fill_color("white");
+	root->add_child(title_text);
 
 	gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area
-	                           (GTK_DIALOG(dialog))), GTK_WIDGET(canvas),
+	                           (GTK_DIALOG(dialog))), canvas_widget,
 	                   TRUE, TRUE, 0);
 
-	gtk_widget_show(canvas);
+	gtk_widget_show(canvas_widget);
 
 	return dialog;
 }

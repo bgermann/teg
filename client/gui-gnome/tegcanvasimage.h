@@ -1,18 +1,21 @@
-/*
- * GooCanvas. Copyright (C) 2005 Damon Chaplin.
- * Released under the GNU LGPL license. See COPYING for details.
+/* Tenes Empanadas Graciela
+ *
+ * Copyright (C) 2000 Ricardo Quesada
+ * Copyright (C) 2024 TEG Contributors
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; only version 2 of the License
  */
 
 #pragma once
 
-#include <goocanvas.h>
+#include "tegcanvas.h"
+
 namespace teg::client::callbacks
 {
 
-GooCanvasItem* teg_canvas_image_new(GooCanvasItem      *parent,
-                                    GdkPixbuf          *pixbuf,
-                                    gdouble             x,
-                                    gdouble             y,
-                                    ...);
+// This header is kept for compatibility - the functionality is now in tegcanvas.h
+// Use TegCanvasImage class directly
 
 }

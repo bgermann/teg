@@ -29,6 +29,7 @@
 
 #include <glib/gi18n.h>
 
+#include "tegcanvas.h"
 #include "client.h"
 #include "interface.h"
 #include "support.h"
@@ -52,49 +53,46 @@ static ARMIES_POS armies_prop[CONT_CANT+1] = {
 
 static int initialized=0;
 
-GooCanvasItem *armies_group;
+TegCanvasGroup *armies_group = nullptr;
 
 static double x, y;
 static double new_x, new_y;
 static double item_x, item_y;
 static gboolean dragging;
 
-static gboolean button_press_cb(GooCanvasItem *item, GooCanvasItem *target,
-                                GdkEventButton *event, GooCanvas *canvas)
+static bool button_press_handler(GdkEventButton *event)
 {
 	if(!dragging && event->button == 1) {
 		item_x = event->x;
 		item_y = event->y;
 		dragging = TRUE;
-		g_object_get(item, "x", &x, "y", &y, NULL);
-		goo_canvas_pointer_grab(canvas, item,
-		                        static_cast<GdkEventMask>(
-		                            GDK_POINTER_MOTION_MASK |
-		                            GDK_BUTTON_RELEASE_MASK),
-		                        NULL, event->time);
+		x = armies_group->get_x();
+		y = armies_group->get_y();
+		if (teg_canvas_map) {
+			teg_canvas_map->pointer_grab(armies_group, event->time);
+		}
 	}
 
 	return FALSE;
 }
 
-static gboolean motion_notify_cb(GooCanvasItem *item, GooCanvasItem *target,
-                                 GdkEventMotion *event, gpointer data)
+static bool motion_notify_handler(GdkEventMotion *event)
 {
 	if(dragging && (event->state & GDK_BUTTON1_MASK)) {
 		new_x = event->x - x;
 		new_y = event->y - y;
-		g_object_set(item, "x", item_x + new_x,
-		             "y", item_y + new_y, NULL);
+		armies_group->set_position(item_x + new_x, item_y + new_y);
 	}
 
 	return FALSE;
 }
 
-static gboolean button_release_cb(GooCanvasItem *item, GooCanvasItem *target,
-                                  GdkEventButton *event, GooCanvas *canvas)
+static bool button_release_handler(GdkEventButton *event)
 {
-	if(dragging && item != NULL) {
-		goo_canvas_pointer_ungrab(canvas, item, event->time);
+	if(dragging && armies_group != nullptr) {
+		if (teg_canvas_map) {
+			teg_canvas_map->pointer_ungrab(armies_group, event->time);
+		}
 		dragging = FALSE;
 	}
 
@@ -112,7 +110,8 @@ static TEG_STATUS armies_view_cant_x_cont(int i)
 	}
 
 	if(armies_prop[i].armies_text) {
-		goo_canvas_item_remove(armies_prop[i].armies_text);
+		armies_group->remove_child(armies_prop[i].armies_text);
+		delete armies_prop[i].armies_text;
 		armies_prop[i].armies_text = NULL;
 	}
 
@@ -122,17 +121,19 @@ static TEG_STATUS armies_view_cant_x_cont(int i)
 		snprintf(buffer, sizeof(buffer)-1, "%d", armies_prop[i].cant);
 	}
 
-	armies_prop[i].armies_text = goo_canvas_text_new(
-	                                 armies_group,
-	                                 buffer,
-	                                 (double) 120,
-	                                 (double) i*12+16,
-	                                 (double) -1,
-	                                 GOO_CANVAS_ANCHOR_NORTH_EAST,
-	                                 "height", (double) -1,
-	                                 "font", HELVETICA_10_FONT,
-	                                 "fill-color", (armies_prop[i].cant > 0) ? "black" : "grey",
-	                                 NULL);
+	armies_prop[i].armies_text = new TegCanvasText(
+	    teg_canvas_map,
+	    buffer,
+	    (double) 120,
+	    (double) i*12+16,
+	    (double) -1,
+	    TegCanvasAnchor::NORTH_EAST);
+
+	armies_prop[i].armies_text->set_font(HELVETICA_10_FONT);
+	armies_prop[i].armies_text->set_fill_color(
+	    (armies_prop[i].cant > 0) ? "black" : "grey");
+
+	armies_group->add_child(armies_prop[i].armies_text);
 
 	return TEG_STATUS_SUCCESS;
 }
@@ -144,30 +145,33 @@ static void armies_view_cant()
 
 	memset(buffer, 0, sizeof(buffer));
 
-
-	goo_canvas_item_raise(GOO_CANVAS_ITEM(armies_group), NULL);
+	armies_group->raise_to_top();
 
 	for(i=0; i<CONT_CANT; i++) {
 		armies_view_cant_x_cont(i);
 	}
 
 	if(armies_prop[CONT_CANT].armies_text) {
-		goo_canvas_item_remove(armies_prop[CONT_CANT].armies_text);
+		armies_group->remove_child(armies_prop[CONT_CANT].armies_text);
+		delete armies_prop[CONT_CANT].armies_text;
 		armies_prop[CONT_CANT].armies_text = NULL;
 	}
 
 	snprintf(buffer, sizeof(buffer)-1, "%d", armies_prop[CONT_CANT].cant);
-	armies_prop[CONT_CANT].armies_text = goo_canvas_text_new(
-	        armies_group,
-	        buffer,
-	        (double) 120,
-	        (double) 1,
-	        (double) -1,
-	        GOO_CANVAS_ANCHOR_NORTH_EAST,
-	        "height", (double) -1,
-	        "font", HELVETICA_12_FONT,
-	        "fill-color", (armies_prop[CONT_CANT].cant > 0) ? "black" : "grey",
-	        NULL);
+
+	armies_prop[CONT_CANT].armies_text = new TegCanvasText(
+	    teg_canvas_map,
+	    buffer,
+	    (double) 120,
+	    (double) 1,
+	    (double) -1,
+	    TegCanvasAnchor::NORTH_EAST);
+
+	armies_prop[CONT_CANT].armies_text->set_font(HELVETICA_12_FONT);
+	armies_prop[CONT_CANT].armies_text->set_fill_color(
+	    (armies_prop[CONT_CANT].cant > 0) ? "black" : "grey");
+
+	armies_group->add_child(armies_prop[CONT_CANT].armies_text);
 }
 
 TEG_STATUS armies_add(int country)
@@ -215,8 +219,7 @@ TEG_STATUS armies_view_more(int cant)
 
 	armies_prop[CONT_CANT].cant += cant;
 
-	g_object_set(armies_group, "visibility",
-	             GOO_CANVAS_ITEM_VISIBLE, NULL);
+	armies_group->set_visible(true);
 
 	armies_view_cant();
 
@@ -246,8 +249,7 @@ TEG_STATUS armies_view(int cant, int conts)
 		conts >>= 1;
 	}
 
-	g_object_set(armies_group, "visibility",
-	             GOO_CANVAS_ITEM_VISIBLE, NULL);
+	armies_group->set_visible(true);
 
 	armies_view_cant();
 
@@ -260,27 +262,26 @@ TEG_STATUS armies_unview()
 		return TEG_STATUS_ERROR;
 	}
 
-	g_object_set(armies_group, "visibility",
-	             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+	armies_group->set_visible(false);
 	return TEG_STATUS_SUCCESS;
 }
 
-static void setup_dnd_handlers(GooCanvasItem *item)
+static void setup_dnd_handlers(TegCanvasGroup *group)
 {
-	GooCanvas *canvas = goo_canvas_item_get_canvas(item);
-
-	g_signal_connect(item, "button-press-event",
-	                 G_CALLBACK(button_press_cb), canvas);
-	g_signal_connect(item, "motion-notify-event",
-	                 G_CALLBACK(motion_notify_cb), NULL);
-	g_signal_connect(item, "button-release-event",
-	                 G_CALLBACK(button_release_cb), canvas);
+	group->set_button_press_handler([](GdkEventButton *event) {
+		return button_press_handler(event);
+	});
+	group->set_motion_notify_handler([](GdkEventMotion *event) {
+		return motion_notify_handler(event);
+	});
+	group->set_button_release_handler([](GdkEventButton *event) {
+		return button_release_handler(event);
+	});
 }
 
-TEG_STATUS armies_init(GooCanvasItem *group)
+TEG_STATUS armies_init(TegCanvasGroup *group)
 {
 	int i;
-	GooCanvasItem *item;
 
 	if(!group) {
 		return TEG_STATUS_ERROR;
@@ -290,63 +291,60 @@ TEG_STATUS armies_init(GooCanvasItem *group)
 		return TEG_STATUS_ERROR;
 	}
 
-	armies_group =
-	    goo_canvas_group_new(
-	        group,
-	        "x", (float) gui_theme.armies_x,
-	        "y", (float) gui_theme.armies_y,
-	        NULL);
+	armies_group = new TegCanvasGroup(
+	    teg_canvas_map,
+	    (float) gui_theme.armies_x,
+	    (float) gui_theme.armies_y);
 
+	group->add_child(armies_group);
 
 	if(armies_group) {
-		item = goo_canvas_rect_new(
-		           armies_group,
-		           0.0,
-		           0.0,
-		           (double) 100,
-		           (double) 90,
-				   "stroke-color", "none",
-                   "line-width", 0.0,
-		           NULL);
+		TegCanvasRect *rect = new TegCanvasRect(
+		    teg_canvas_map,
+		    0.0,
+		    0.0,
+		    (double) 100,
+		    (double) 90);
 
-		if(gui_theme.armies_background)
-			g_object_set(
-			    item,
-			    "fill-color", "light yellow",
-			    "stroke-color", "black",
-			    NULL);
+		rect->set_stroke_color("none");
+		rect->set_line_width(0.0);
 
+		if(gui_theme.armies_background) {
+			rect->set_fill_color("light yellow");
+			rect->set_stroke_color("black");
+		}
 
-		item = goo_canvas_text_new(
-		           armies_group,
-		           _("Total"),
-		           (double) 1,
-		           (double) 1,
-		           (double) -1,
-		           GOO_CANVAS_ANCHOR_NORTH_WEST,
-		           "height", (double) -1,
-		           "font", HELVETICA_12_FONT,
-		           "fill-color", "black",
-		           NULL);
+		armies_group->add_child(rect);
 
+		TegCanvasText *total_label = new TegCanvasText(
+		    teg_canvas_map,
+		    _("Total"),
+		    (double) 1,
+		    (double) 1,
+		    (double) -1,
+		    TegCanvasAnchor::NORTH_WEST);
+
+		total_label->set_font(HELVETICA_12_FONT);
+		total_label->set_fill_color("black");
+
+		armies_group->add_child(total_label);
 
 		for(i=0; i<CONT_CANT; i++) {
+			TegCanvasText *cont_label = new TegCanvasText(
+			    teg_canvas_map,
+			    cont_get_name(i),
+			    (double) 1,
+			    (double) i*12+16,
+			    (double) -1,
+			    TegCanvasAnchor::NORTH_WEST);
 
-			item = goo_canvas_text_new(
-			           armies_group,
-			           cont_get_name(i),
-			           (double) 1,
-			           (double) i*12+16,
-			           (double) -1,
-			           GOO_CANVAS_ANCHOR_NORTH_WEST,
-			           "height", (double) -1,
-			           "font", HELVETICA_10_FONT,
-			           "fill-color", "black",
-			           NULL);
+			cont_label->set_font(HELVETICA_10_FONT);
+			cont_label->set_fill_color("black");
 
+			armies_group->add_child(cont_label);
 		};
-		g_object_set(armies_group, "visibility",
-		             GOO_CANVAS_ITEM_INVISIBLE, NULL);
+
+		armies_group->set_visible(false);
 
 		if(gui_theme.armies_dragable) {
 			setup_dnd_handlers(armies_group);

@@ -20,13 +20,13 @@
 
 #pragma once
 
-#include <goocanvas.h>
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
 
 void dices_view();
 void dices_unview();
-void dices_init(GooCanvasItem *root);
+void dices_init(TegCanvasGroup *root);
 
 }

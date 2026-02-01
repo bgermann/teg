@@ -6,5 +6,5 @@ RUN echo 'APT::Install-Recommends "false";' >> /etc/apt/apt.conf && \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --yes \
             build-essential debhelper gettext \
-            libgoocanvas-2.0-dev libtool libxml2-dev \
+            libgtk-3-dev libtool libxml2-dev \
             xmlto libgmock-dev

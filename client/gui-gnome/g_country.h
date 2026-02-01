@@ -21,7 +21,7 @@
 #pragma once
 
 #include <glib.h>
-#include <goocanvas.h>
+#include "tegcanvas.h"
 
 #include "../../common/common.h"
 
@@ -36,10 +36,10 @@ struct _G_countries {
 	gint y_len;			/**<		"" 				*/
 	gint x_center;			/**< si las fichas no estan centradas usar esto	*/
 	gint y_center;			/**<              ""				*/
-	GooCanvasItem *country_group;	/**< contenedor del country */
-	GooCanvasItem *country_item;	/**< the figure of the map (png) */
-	GooCanvasItem *ellip_item;	/**< circle of armies of the country */
-	GooCanvasItem *text_item;	/**< the number of armies of the country */
+	TegCanvasGroup *country_group;	/**< contenedor del country */
+	TegCanvasImage *country_item;	/**< the figure of the map (png) */
+	TegCanvasEllipse *ellip_item;	/**< circle of armies of the country */
+	TegCanvasText *text_item;	/**< the number of armies of the country */
 };
 
 extern struct _G_countries G_countries[];

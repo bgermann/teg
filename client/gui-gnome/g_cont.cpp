@@ -20,7 +20,8 @@
 #ifdef HAVE_CONFIG_H
 #include <config.h>
 #endif
-#include <goocanvas.h>
+
+#include "tegcanvas.h"
 
 #include "client.h"
 #include "interface.h"
@@ -54,18 +55,17 @@ void G_cont_init()
 	initialized = 1;
 }
 
-void G_cont_create(int cont, GooCanvasItem *root)
+void G_cont_create(int cont, TegCanvasGroup *root)
 {
 	if(!initialized) {
 		G_cont_init();
 	}
 
-	G_conts[cont].cont_group =
-	    goo_canvas_group_new(
-	        root,
-	        "x", (double) G_conts[cont].x,
-	        "y", (double) G_conts[cont].y,
-	        NULL);
+	G_conts[cont].cont_group = new TegCanvasGroup(
+	    teg_canvas_map,
+	    (double) G_conts[cont].x,
+	    (double) G_conts[cont].y);
+	root->add_child(G_conts[cont].cont_group);
 }
 
 }

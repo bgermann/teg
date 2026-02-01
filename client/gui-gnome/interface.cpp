@@ -31,9 +31,10 @@
 #include <unistd.h>
 #include <string.h>
 
-#include <goocanvas.h>
+#include <gtk/gtk.h>
 #include <glib/gi18n.h>
 
+#include "tegcanvas.h"
 #include "client.h"
 #include "chatline.h"
 #include "callbacks.h"
@@ -62,6 +63,7 @@ GtkWidget *main_window = NULL;
 GtkWidget *toolbar_main = NULL;
 GtkWidget *statusbar = NULL;
 GtkWidget *canvas_map = NULL;
+TegCanvas *teg_canvas_map = NULL;
 GtkWidget *window_mainstatus = NULL;
 
 double canvas_map_zoom =1.00;
@@ -138,22 +140,28 @@ struct _SensiData {
 static void canvas_map_zoom_1(GtkWidget *widget, gpointer data)
 {
 	canvas_map_zoom = 1.0;
-	goo_canvas_set_scale((GooCanvas*)canvas_map, canvas_map_zoom);
+	if (teg_canvas_map) {
+		teg_canvas_map->set_scale(canvas_map_zoom);
+	}
 }
 
 static void canvas_map_zoom_in(GtkWidget *widget, gpointer data)
 {
 	canvas_map_zoom *= 1.05;
-	goo_canvas_set_scale((GooCanvas*)canvas_map, canvas_map_zoom);
+	if (teg_canvas_map) {
+		teg_canvas_map->set_scale(canvas_map_zoom);
+	}
 }
 
 static void canvas_map_zoom_out(GtkWidget *widget, gpointer data)
 {
 	canvas_map_zoom *= 0.95;
-	goo_canvas_set_scale((GooCanvas*)canvas_map, canvas_map_zoom);
+	if (teg_canvas_map) {
+		teg_canvas_map->set_scale(canvas_map_zoom);
+	}
 }
 
-static TEG_STATUS canvas_create_countries(GooCanvasItem *group)
+static TEG_STATUS canvas_create_countries(TegCanvasGroup *group)
 {
 	int i=0;
 
@@ -172,12 +180,12 @@ static TEG_STATUS canvas_create_countries(GooCanvasItem *group)
 
 static TEG_STATUS canvas_create_map(void)
 {
-	GooCanvasItem* root;
+	TegCanvasGroup* root;
 	GdkPixbuf *im;
 
-	canvas_map = goo_canvas_new();
-	g_object_set(canvas_map, "anchor", GOO_CANVAS_ANCHOR_CENTER, NULL);
-	root = goo_canvas_get_root_item(GOO_CANVAS(canvas_map));
+	teg_canvas_map = new TegCanvas();
+	canvas_map = teg_canvas_map->get_widget();
+	root = teg_canvas_map->get_root();
 
 	auto fpath = theme_load_file(gui_theme.board);
 	char const*const filename = fpath ? fpath->c_str() : nullptr;
@@ -185,18 +193,17 @@ static TEG_STATUS canvas_create_map(void)
 	im = gdk_pixbuf_new_from_file(filename, NULL);
 
 	if(im) {
-		goo_canvas_image_new(
-		    root,
-		    im,
-		    0.0,
-		    0.0,
-		    "width", (double) gdk_pixbuf_get_width(im),
-		    "height", (double) gdk_pixbuf_get_height(im),
-		    NULL);
+		TegCanvasImage* bg_image = new TegCanvasImage(teg_canvas_map, im,
+		    0.0, 0.0);
+		root->add_child(bg_image);
+
 		canvas_create_countries(root);
 		armies_init(root);
 		dices_init(root);
-		goo_canvas_set_bounds(GOO_CANVAS(canvas_map), 0, 0,
+		teg_canvas_map->set_bounds(0, 0,
+		                      gdk_pixbuf_get_width(im),
+		                      gdk_pixbuf_get_height(im));
+		gtk_widget_set_size_request(canvas_map,
 		                      gdk_pixbuf_get_width(im),
 		                      gdk_pixbuf_get_height(im));
 

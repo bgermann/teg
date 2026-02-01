@@ -20,20 +20,20 @@
 
 #pragma once
 
-#include <goocanvas.h>
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
 
 struct _G_conts {
-	GooCanvasItem *cont_group;
+	TegCanvasGroup *cont_group;
 	int x;
 	int y;
 };
 
 extern struct _G_conts G_conts[];
 
-void G_cont_create(int cont, GooCanvasItem *root);
+void G_cont_create(int cont, TegCanvasGroup *root);
 int G_cont_tot();
 
 }

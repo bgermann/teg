@@ -23,6 +23,7 @@
 #include <gtk/gtk.h>
 
 #include "../../common/common.h"
+#include "tegcanvas.h"
 
 namespace teg::client::callbacks
 {
@@ -33,6 +34,7 @@ extern GtkWidget *main_window;
 extern GtkWidget *toolbar_main;
 extern GtkWidget *statusbar;
 extern GtkWidget *canvas_map;
+extern TegCanvas *teg_canvas_map;
 
 GtkWidget* create_mainwin(void);
 int create_canvas_items(GtkWidget *canvas);
